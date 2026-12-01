@@ -9,19 +9,21 @@ It talks only to the UAT Tracker's existing REST API, never to the database, and
 | Tool | What it returns |
 |---|---|
 | `list_apps` | Every app with its case count and Pass / Fail / Blocked / N/A / Not run counts per platform. Start here. |
-| `get_failed_tests` | Failing cases for an app, grouped by module, Critical first: expected result, the tester's note, who recorded it, screenshot count. Filters: `platform`, `statuses` (`Fail`, and optionally `Blocked`), `module`. Paginated with `limit` + `cursor`. |
+| `get_failed_tests` | Failing cases for an app, grouped by module, Critical first: expected result, the tester's note, who recorded it, screenshot count, and the case's ticket (who has it). Filters: `platform`, `statuses` (`Fail`, and optionally `Blocked`), `module`, `assignee` (a name, or `unassigned`). Paginated with `limit` + `cursor`. |
 | `get_test_details` | One case in full: numbered steps, expected result, and per platform the effective result plus every tester's record. |
 | `get_test_evidence` | Screenshots attached to a case. With `include_images: true`, returns the images themselves (up to `max_images`, size-capped). |
 | `get_test_history` | Change history. With `case_id`: that case's full history plus an analysis per platform (fail episodes, Pass→Fail regressions, `recurring`). Without: a page of recent changes for the app. |
+| `get_tickets` | Developer tickets: who is fixing which case and how far along it is (`open`, `in_progress`, `fixed`, `verified`, `wont_fix`), with the case's latest result and a `check` such as `still_failing_after_fix` or `retest_passed`. Filters: `app`, `platform`, `statuses`, `assignee`, `case_id`. Paginated. |
 | `get_app_notes` | General notes testers posted for the app (often build numbers, devices). |
 
-There is also a prompt, **`investigate_failures`** (`app`, optional `platform`, optional `include_blocked`), with the full workflow: fetch → group → analyse evidence → find root cause → fix on a branch → run tests → report. It includes the guardrails below. In Claude Code it shows up as `/mcp__uat__investigate_failures vip ios`.
+There is also a prompt, **`investigate_failures`** (`app`, optional `platform`, optional `include_blocked`, optional `assignee` = your name on tickets), with the full workflow: fetch → group → analyse evidence → find root cause → fix on a branch → run tests → report. It includes the guardrails below. In Claude Code it shows up as `/mcp__uat__investigate_failures vip ios`.
 
 ### How results are interpreted
 - Statuses are **Pass, Fail, Blocked, N/A**, or **Not run** when nobody has recorded one.
 - Several testers can record the same case. The **most recent record per case and platform** is the effective result, the same rule the UAT dashboard uses.
 - `actualResult` is the tester's free-text note. UAT has no separate "actual result" field, so it may be empty.
 - **`lockedByAdmin`**: an admin accepted (locked) that case+platform, so its result is confirmed and can't change until it's reopened. A locked Fail is a confirmed failure. Read from `GET /api/acceptances`; deployments without it show nothing as locked.
+- **Tickets** say which developer is fixing a case on a platform. A ticket opens automatically on every Fail/Blocked result (keyword-matched assignee, shown as `autoAssigned`), or an admin creates one. The active ticket (`open`/`in_progress`) is the one shown on a case. The agent is told not to fix a case whose active ticket belongs to someone else. These tools can't change tickets. Deployments without `GET /api/tickets` show no tickets, and `get_tickets` says so.
 - Evidence is **screenshots only**. UAT doesn't store videos or logs.
 - UAT has **no test cycles or builds**, so everything is scoped by app and platform (`ios` / `android`).
 
@@ -36,7 +38,7 @@ There is also a prompt, **`investigate_failures`** (`app`, optional `platform`, 
 ```bash
 cd uat-mcp
 npm install        # also builds dist/
-npm test           # optional: 32 tests, no network or database needed
+npm test           # optional: 38 tests, no network or database needed
 ```
 
 ### Add it to Claude Code (in the app repo you want fixed)
@@ -128,7 +130,7 @@ src/
   api/client.ts       read-only UAT API client (auth, retries, timeouts, validation)
   api/schemas.ts      zod schemas for every API response
   domain/results.ts   latest-result rule, priority order, history analysis
-  tools/              the six tools
+  tools/              the seven tools
   prompts/            investigate_failures
 test/                 vitest: config, client, every tool (in-memory MCP), built server over stdio
 ```

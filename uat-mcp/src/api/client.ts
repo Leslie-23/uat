@@ -221,6 +221,32 @@ export class UatClient {
     }
   }
 
+  /** Developer tickets, newest first. Throws `tickets_unavailable` on deployments without GET /api/tickets. */
+  async listTickets(q: { app?: string; platform?: string; status?: string } = {}): Promise<S.Ticket[]> {
+    try {
+      return await this.get("/api/tickets", z.array(S.Ticket), q);
+    } catch (e) {
+      if (e instanceof UatApiError && e.status === 404) {
+        throw new UatApiError(
+          "This UAT deployment doesn't have tickets (GET /api/tickets) yet, so nobody is recorded as assigned to any case.",
+          "tickets_unavailable",
+          404,
+        );
+      }
+      throw e;
+    }
+  }
+
+  /** Tickets, or [] on deployments without them: for adding ticket info to other tools without failing them. */
+  async listTicketsOrEmpty(q: { app?: string; platform?: string } = {}): Promise<S.Ticket[]> {
+    try {
+      return await this.listTickets(q);
+    } catch (e) {
+      if (e instanceof UatApiError && e.code === "tickets_unavailable") return [];
+      throw e;
+    }
+  }
+
   /** App-level notes (newest first, max 200 server-side). */
   listNotes(app: string): Promise<S.AppNote[]> {
     return this.get("/api/comments", z.array(S.AppNote), { app });

@@ -108,6 +108,28 @@ export const Acceptance = z.object({
 });
 export type Acceptance = z.infer<typeof Acceptance>;
 
+/**
+ * tickets collection: who is assigned to fix a case on one platform. A ticket opens
+ * automatically on every Fail/Blocked result (autoCreated) or an admin creates one.
+ * Status: open → in_progress → fixed → verified, or wont_fix. At most one open/in_progress
+ * ticket per case+platform; older, closed ones are kept.
+ */
+export const Ticket = z.object({
+  _id: z.string(),
+  app: z.string(),
+  caseId: z.string(),
+  platform: z.string(),
+  assignee: optText,
+  status: z.string(),
+  priority: optText,
+  title: optText,
+  notes: optText,
+  autoCreated: z.boolean().nullish().transform((v) => v === true),
+  createdAt: optText,
+  updatedAt: optText,
+});
+export type Ticket = z.infer<typeof Ticket>;
+
 /** comments collection: app-level notes, not tied to a case. */
 export const AppNote = z.object({
   app: z.string(),
