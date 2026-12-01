@@ -115,6 +115,7 @@ app.get('/api/testcases', async (req, res) => {
   try {
     const db = await getDb();
     const filter = req.query.app ? { app: req.query.app } : {};
+    filter.archived = { $ne: true };
     const docs = await db.collection('testcases').find(filter).sort({ order: 1 }).toArray();
     res.json(docs);
   } catch (e) {
@@ -157,6 +158,55 @@ app.get('/api/acceptances', async (req, res) => {
     if (req.query.platform) filter.platform = req.query.platform;
     const docs = await db.collection('acceptances').find(filter).toArray();
     res.json(docs);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// --- tickets (dev assignment) -------------------------------------------
+// Lets an admin hand a Fail/Blocked case to one named developer so two
+// people don't independently fix the same bug. Creation is admin-only
+// (below, under /api/admin) and enforces one *open* ticket per
+// app+caseId+platform at a time; reading and moving a ticket's own status
+// forward is open to any tester session, since that's the assignee closing
+// out their own work without needing the admin password.
+const TICKET_STATUSES = ['open', 'in_progress', 'fixed', 'verified', 'wont_fix'];
+const OPEN_TICKET_STATUSES = ['open', 'in_progress'];
+
+// GET /api/tickets?app=&platform=&status= — every ticket, so the UI can show
+// "already assigned to X" before someone duplicates the work.
+app.get('/api/tickets', async (req, res) => {
+  try {
+    const db = await getDb();
+    const filter = {};
+    if (req.query.app) filter.app = req.query.app;
+    if (req.query.platform) filter.platform = req.query.platform;
+    if (req.query.status) filter.status = req.query.status;
+    const docs = await db.collection('tickets').find(filter).sort({ updatedAt: -1 }).toArray();
+    res.json(docs);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// PATCH /api/tickets/:id  { status?, notes? }
+app.patch('/api/tickets/:id', async (req, res) => {
+  try {
+    if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ error: 'invalid id' });
+    const { status, notes } = req.body || {};
+    if (status !== undefined && !TICKET_STATUSES.includes(status)) {
+      return res.status(400).json({ error: `status must be one of: ${TICKET_STATUSES.join(', ')}` });
+    }
+    const db = await getDb();
+    const _id = new ObjectId(req.params.id);
+    const patch = { updatedAt: new Date() };
+    if (status !== undefined) patch.status = status;
+    if (notes !== undefined) patch.notes = notes;
+    const result = await db.collection('tickets').updateOne({ _id }, { $set: patch });
+    if (!result.matchedCount) return res.status(404).json({ error: 'not_found' });
+    await db.collection('ticket_history').insertOne({ ticketId: _id, status, notes, changedAt: new Date(), ...clientInfo(req) });
+    const doc = await db.collection('tickets').findOne({ _id });
+    res.json(doc);
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
@@ -326,6 +376,21 @@ app.get('/api/history', async (req, res) => {
 // --- admin-only ---------------------------------------------------------
 app.use('/api/admin', requireRole('admin'));
 
+// GET /api/admin/testcases/archived?app= — the old, superseded case set for
+// an app, kept (never deleted) so its results/history/acceptances stay
+// resolvable, just hidden from the normal tester-facing /api/testcases list.
+app.get('/api/admin/testcases/archived', async (req, res) => {
+  try {
+    const db = await getDb();
+    const filter = { archived: true };
+    if (req.query.app) filter.app = req.query.app;
+    const docs = await db.collection('testcases').find(filter).sort({ order: 1 }).toArray();
+    res.json(docs);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 app.post('/api/admin/password', async (req, res) => {
   try {
     const { newPassword } = req.body || {};
@@ -381,6 +446,71 @@ app.post('/api/admin/reopen', async (req, res) => {
       { $set: { app: appId, caseId, platform, accepted: false, reopenedAt: new Date() } },
       { upsert: true }
     );
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// POST /api/admin/tickets  { app, caseId, platform, assignee, title?, priority?, notes? }
+// 409s if an open ticket already exists for this case+platform — the actual
+// anti-clash guard: two developers can't both get handed the same Fail.
+app.post('/api/admin/tickets', async (req, res) => {
+  try {
+    const { app: appId, caseId, platform, assignee, title, priority, notes } = req.body || {};
+    if (!appId || !caseId || !platform || !assignee) {
+      return res.status(400).json({ error: 'app, caseId, platform, and assignee are required' });
+    }
+    if (!PLATFORMS.includes(platform)) {
+      return res.status(400).json({ error: `platform must be one of: ${PLATFORMS.join(', ')}` });
+    }
+    const db = await getDb();
+    const existing = await db.collection('tickets').findOne({ app: appId, caseId, platform, status: { $in: OPEN_TICKET_STATUSES } });
+    if (existing) {
+      return res.status(409).json({ error: `Already assigned to ${existing.assignee} (${existing.status}).`, ticket: existing });
+    }
+    const now = new Date();
+    const doc = {
+      app: appId, caseId, platform, assignee,
+      title: title || '', priority: priority || 'normal', notes: notes || '',
+      status: 'open', createdAt: now, updatedAt: now,
+    };
+    const r = await db.collection('tickets').insertOne(doc);
+    doc._id = r.insertedId;
+    await db.collection('ticket_history').insertOne({ ticketId: doc._id, status: 'open', assignee, changedAt: now, ...clientInfo(req) });
+    res.json(doc);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// PATCH /api/admin/tickets/:id  { assignee?, priority? } — reassignment,
+// kept admin-only and separate from the tester-level status/notes PATCH above.
+app.patch('/api/admin/tickets/:id', async (req, res) => {
+  try {
+    if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ error: 'invalid id' });
+    const { assignee, priority } = req.body || {};
+    const db = await getDb();
+    const _id = new ObjectId(req.params.id);
+    const patch = { updatedAt: new Date() };
+    if (assignee !== undefined) patch.assignee = assignee;
+    if (priority !== undefined) patch.priority = priority;
+    const result = await db.collection('tickets').updateOne({ _id }, { $set: patch });
+    if (!result.matchedCount) return res.status(404).json({ error: 'not_found' });
+    await db.collection('ticket_history').insertOne({ ticketId: _id, assignee, priority, changedAt: new Date(), ...clientInfo(req) });
+    const doc = await db.collection('tickets').findOne({ _id });
+    res.json(doc);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// DELETE /api/admin/tickets/:id — cancels a ticket outright (mis-assigned, duplicate, etc).
+app.delete('/api/admin/tickets/:id', async (req, res) => {
+  try {
+    if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ error: 'invalid id' });
+    const db = await getDb();
+    await db.collection('tickets').deleteOne({ _id: new ObjectId(req.params.id) });
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ error: e.message });
