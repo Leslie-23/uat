@@ -38,6 +38,13 @@ export function fixture() {
       { _id: "vip__VIP-01__android", app: "vip", caseId: "VIP-01", platform: "android", accepted: true, acceptedAt: iso(7) },
       { _id: "vip__VIP-02__ios", app: "vip", caseId: "VIP-02", platform: "ios", accepted: false, acceptedAt: iso(4) },
     ] as Record<string, unknown>[],
+    tickets: [
+      { _id: "bbbbbbbbbbbbbbbbbbbbbbb1", app: "vip", caseId: "VIP-02", platform: "ios", assignee: "Leslie", status: "in_progress", priority: "high", title: "", notes: "Book a scheduled trip — Tester note: Seat released after 10s — Auto-created on Fail.", autoCreated: true, createdAt: iso(3), updatedAt: iso(4) },
+      { _id: "bbbbbbbbbbbbbbbbbbbbbbb2", app: "vip", caseId: "VIP-01", platform: "android", assignee: "Joyce", status: "fixed", priority: "normal", title: "", notes: "", createdAt: iso(0), updatedAt: iso(1) },
+      { _id: "bbbbbbbbbbbbbbbbbbbbbbb3", app: "vip", caseId: "VIP-03", platform: "ios", assignee: "Selorm", status: "open", priority: "normal", title: "", notes: "Needs test data", autoCreated: true, createdAt: iso(4), updatedAt: iso(4) },
+      { _id: "bbbbbbbbbbbbbbbbbbbbbbb4", app: "vip", caseId: "VIP-02", platform: "ios", assignee: "Elton", status: "wont_fix", priority: "normal", title: "", notes: "", createdAt: iso(0), updatedAt: iso(0) },
+      { _id: "bbbbbbbbbbbbbbbbbbbbbbb5", app: "goride", caseId: "GOR-01", platform: "android", assignee: "Leslie", status: "open", priority: "normal", title: "", notes: "", autoCreated: true, createdAt: iso(5), updatedAt: iso(5) },
+    ] as Record<string, unknown>[],
     notes: [{ _id: "n1", app: "vip", tester: "Ama", text: "Testing build 2.4.1 (412) on iPhone 13", createdAt: iso(0) }],
   };
 }
@@ -45,6 +52,7 @@ export function fixture() {
 export type MockState = ReturnType<typeof fixture> & {
   historyEnabled: boolean;
   acceptancesEnabled: boolean;
+  ticketsEnabled: boolean;
   /** Fail the next N requests to a path with this status. */
   failNext: Record<string, { status: number; count: number }>;
   /** Invalidate every session (simulates sessions being cleared server-side). */
@@ -57,7 +65,7 @@ export type MockState = ReturnType<typeof fixture> & {
 export async function startMock(overrides: Partial<MockState> = {}) {
   const sessions = new Set<string>();
   const state: MockState = {
-    ...fixture(), historyEnabled: true, acceptancesEnabled: true, failNext: {}, logins: 0, logouts: 0, requests: [],
+    ...fixture(), historyEnabled: true, acceptancesEnabled: true, ticketsEnabled: true, failNext: {}, logins: 0, logouts: 0, requests: [],
     dropSessions: () => sessions.clear(),
     ...overrides,
   };
@@ -101,6 +109,9 @@ export async function startMock(overrides: Partial<MockState> = {}) {
     }
     if (path === "/api/comments") return send(200, by(state.notes, ["app"]));
     if (path === "/api/acceptances" && state.acceptancesEnabled) return send(200, by(state.acceptances, ["app", "platform"]));
+    if (path === "/api/tickets" && state.ticketsEnabled) {
+      return send(200, by(state.tickets, ["app", "platform", "status"]).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))));
+    }
     if (path === "/api/history" && state.historyEnabled) {
       // Same contract as server.js: newest first, cursor "<iso>|<id>".
       let rows = by(state.history, ["app", "caseId", "platform"]).sort(

@@ -4,7 +4,8 @@ import { z } from "zod";
 import { UatApiError } from "../api/client.js";
 import type { Attachment, HistoryEntry } from "../api/schemas.js";
 import {
-  PLATFORMS, RECORDED_STATUSES, analyseHistory, findCase, latestPerCase, lockedMap, parseSteps, priorityRank, resultKey, statusOf,
+  PLATFORMS, RECORDED_STATUSES, TICKET_STATUSES, analyseHistory, currentTickets, findCase, isActiveTicket, latestPerCase, lockedMap,
+  normalizeId, parseSteps, priorityRank, resultKey, statusOf, ticketCheck, ticketSummary,
   type Platform, type Status,
 } from "../domain/results.js";
 import { READ_ONLY, decodeCursor, encodeCursor, ok, resolveApp, safe, type ToolContext } from "./util.js";
@@ -15,6 +16,10 @@ const caseArg = z.string().min(1).describe('Test case id, e.g. "VIP-04".');
 
 const LOCK_NOTE =
   "lockedByAdmin means an admin accepted (locked) that case+platform: its result is confirmed and can't be changed until an admin reopens it. A locked Fail is a confirmed failure.";
+
+const TICKET_NOTE =
+  "ticket says who is assigned to fix this case on that platform (status open → in_progress → fixed → verified, or wont_fix). " +
+  "If an active ticket (open/in_progress) belongs to someone else, don't fix the case yourself: report who has it. These tools can't change tickets.";
 
 const ACTUAL_RESULT_NOTE =
   "actualResult is the tester's free-text note. It may be empty, and when several testers recorded a case it belongs to whoever recorded last.";
@@ -37,7 +42,9 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
       annotations: READ_ONLY,
     },
     safe(async () => {
-      const [cases, results, acceptances] = await Promise.all([client.listTestCases(), client.listResults(), client.listAcceptances()]);
+      const [cases, results, acceptances, tickets] = await Promise.all([
+        client.listTestCases(), client.listResults(), client.listAcceptances(), client.listTicketsOrEmpty(),
+      ]);
       const latest = latestPerCase(results);
       const locked = lockedMap(acceptances);
       const apps = new Map<string, { caseCount: number; modules: Set<string>; byPlatform: Record<string, Record<Status, number>>; locked: Record<string, number> }>();
@@ -55,7 +62,10 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
         }
       }
       return ok({
-        apps: [...apps].map(([app, a]) => ({ app, caseCount: a.caseCount, moduleCount: a.modules.size, results: a.byPlatform, lockedByAdmin: a.locked })),
+        apps: [...apps].map(([app, a]) => ({
+          app, caseCount: a.caseCount, moduleCount: a.modules.size, results: a.byPlatform, lockedByAdmin: a.locked,
+          activeTickets: tickets.filter((t) => t.app === app && isActiveTicket(t)).length,
+        })),
         platforms: PLATFORMS,
       });
     }),
@@ -76,22 +86,27 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
         statuses: z.array(z.enum(["Fail", "Blocked"])).min(1).default(["Fail"])
           .describe('Which statuses count as failing. Default ["Fail"]; add "Blocked" to include cases testers couldn\'t run.'),
         module: z.string().optional().describe("Only cases in this module (case-insensitive)."),
+        assignee: z.string().optional()
+          .describe('Only cases whose active ticket is assigned to this person (case-insensitive). Use "unassigned" for cases nobody is working on.'),
         limit: z.number().int().min(1).max(200).default(50).describe("Page size (max 200)."),
         cursor: z.string().optional().describe("nextCursor from a previous call, to fetch the next page."),
       },
       annotations: READ_ONLY,
     },
-    safe(async ({ app, platform, statuses, module, limit, cursor }) => {
+    safe(async ({ app, platform, statuses, module, assignee, limit, cursor }) => {
       const appId = await resolveApp(ctx, app);
       const offset = decodeCursor(cursor);
-      const [cases, results, attachments, acceptances] = await Promise.all([
+      const [cases, results, attachments, acceptances, tickets] = await Promise.all([
         client.listTestCases(appId),
         client.listResults({ app: appId, platform }),
         client.listAttachments({ app: appId, platform }),
         client.listAcceptances({ app: appId, platform }),
+        client.listTicketsOrEmpty({ app: appId, platform }),
       ]);
       const latest = latestPerCase(results);
       const locked = lockedMap(acceptances);
+      const ticketOf = currentTickets(tickets);
+      const who = assignee === undefined ? null : normalizeId(assignee);
       const shots = new Map<string, number>();
       for (const a of attachments) {
         const k = resultKey(a.caseId, a.platform ?? "");
@@ -108,6 +123,9 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
           const rec = latest.get(resultKey(c.id, p));
           const status = statusOf(rec);
           if (!wanted.has(status)) continue;
+          const tk = ticketOf.get(resultKey(c.id, p));
+          const activeOwner = tk && isActiveTicket(tk) ? normalizeId(tk.assignee ?? "") : null;
+          if (who !== null && (who === "unassigned" ? activeOwner !== null : activeOwner !== who)) continue;
           matches.push({
             caseId: c.id, platform: p, status, priority: c.priority, module: c.module || "General",
             scenario: c.scenario, expected: c.expected,
@@ -115,6 +133,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
             recordedBy: rec?.tester ?? null, recordedAt: rec?.updatedAt ?? null,
             screenshots: shots.get(resultKey(c.id, p)) ?? 0,
             lockedByAdmin: locked.has(resultKey(c.id, p)),
+            ticket: ticketSummary(tk),
             order: c.order,
           });
         }
@@ -123,9 +142,12 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
 
       const byModule: Record<string, number> = {};
       const byPlatform: Record<string, number> = {};
+      const byAssignee: Record<string, number> = {};
       for (const m of matches) {
         byModule[m.module] = (byModule[m.module] ?? 0) + 1;
         byPlatform[m.platform] = (byPlatform[m.platform] ?? 0) + 1;
+        const owner = m.ticket?.active ? m.ticket.assignee ?? "unknown" : "unassigned";
+        byAssignee[owner] = (byAssignee[owner] ?? 0) + 1;
       }
 
       const page = matches.slice(offset, offset + limit);
@@ -138,13 +160,13 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
       const next = offset + limit < matches.length ? encodeCursor(offset + limit) : null;
       return ok({
         app: appId,
-        filters: { platforms, statuses, module: module ?? null },
+        filters: { platforms, statuses, module: module ?? null, assignee: assignee ?? null },
         totalMatching: matches.length,
         returned: page.length,
-        summary: { byPlatform, byModule },
+        summary: { byPlatform, byModule, byAssignee },
         groups,
         nextCursor: next,
-        notes: [ACTUAL_RESULT_NOTE, LOCK_NOTE, "Use get_test_details for steps and every tester's record, and get_test_evidence for screenshots."],
+        notes: [ACTUAL_RESULT_NOTE, LOCK_NOTE, TICKET_NOTE, "Use get_test_details for steps and every tester's record, and get_test_evidence for screenshots."],
       });
     }),
   );
@@ -165,12 +187,15 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
       const cases = await client.listTestCases(appId);
       const tc = findCase(cases, case_id);
       if (!tc) throw new UatApiError(`No test case "${case_id}" in ${appId}. It has ${cases.length} cases, e.g. ${cases.slice(0, 3).map((c) => c.id).join(", ")}.`, "unknown_case");
-      const [results, attachments, acceptances] = await Promise.all([
+      const [results, attachments, acceptances, tickets] = await Promise.all([
         client.listResults({ app: appId }),
         client.listAttachments({ app: appId, caseId: tc.id }),
         client.listAcceptances({ app: appId }),
+        client.listTicketsOrEmpty({ app: appId }),
       ]);
       const locked = lockedMap(acceptances);
+      const caseTickets = tickets.filter((t) => t.caseId === tc.id);
+      const ticketOf = currentTickets(caseTickets);
       const mine = results.filter((r) => r.caseId === tc.id);
       const latest = latestPerCase(mine);
       const platforms = Object.fromEntries(
@@ -188,6 +213,11 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
             screenshots: attachments.filter((a) => a.platform === p).length,
             lockedByAdmin: locked.has(resultKey(tc.id, p)),
             lockedAt: locked.get(resultKey(tc.id, p)) ?? null,
+            ticket: (() => {
+              const tk = ticketOf.get(resultKey(tc.id, p));
+              return tk ? { ...ticketSummary(tk), notes: tk.notes?.trim() || null, check: ticketCheck(tk, rec) } : null;
+            })(),
+            earlierTickets: caseTickets.filter((t) => t.platform === p).length - (ticketOf.has(resultKey(tc.id, p)) ? 1 : 0),
             allTesterRecords: records,
           }];
         }),
@@ -198,7 +228,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
           steps: parseSteps(tc.steps), expected: tc.expected,
         },
         platforms,
-        notes: [ACTUAL_RESULT_NOTE, LOCK_NOTE],
+        notes: [ACTUAL_RESULT_NOTE, LOCK_NOTE, TICKET_NOTE],
       });
     }),
   );
@@ -314,6 +344,88 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
     }),
   );
 
+  // ------------------------------------------------------------------ get_tickets
+  server.registerTool(
+    "get_tickets",
+    {
+      title: "Get UAT tickets",
+      description:
+        "Developer tickets: who is assigned to fix which failing case, and how far along it is (open, in_progress, fixed, verified, wont_fix). " +
+        "Each ticket includes the case's latest UAT result and a check such as still_failing_after_fix or retest_passed. " +
+        "Active tickets come first, then by priority and age. Use it to see what's yours, what's taken, and what needs a retest.",
+      inputSchema: {
+        app: appArg.optional().describe("App id from list_apps. Omit for every app."),
+        platform: platformArg,
+        statuses: z.array(z.enum(TICKET_STATUSES)).min(1).optional()
+          .describe('Only these statuses, e.g. ["open", "in_progress"] for active work. Omit for all.'),
+        assignee: z.string().optional().describe("Only tickets assigned to this person (case-insensitive)."),
+        case_id: caseArg.optional().describe("Only tickets for this case, including closed earlier ones."),
+        limit: z.number().int().min(1).max(200).default(50).describe("Page size (max 200)."),
+        cursor: z.string().optional().describe("nextCursor from a previous call, to fetch the next page."),
+      },
+      annotations: READ_ONLY,
+    },
+    safe(async ({ app, platform, statuses, assignee, case_id, limit, cursor }) => {
+      const appId = app ? await resolveApp(ctx, app) : undefined;
+      const offset = decodeCursor(cursor);
+      const [tickets, results, cases] = await Promise.all([
+        client.listTickets({ app: appId, platform }),
+        client.listResults({ app: appId, platform }),
+        client.listTestCases(appId),
+      ]);
+      const latest = latestPerCase(results);
+      const caseById = new Map(cases.map((c) => [`${c.app}|${c.id}`, c]));
+      const wantStatus = statuses ? new Set<string>(statuses) : null;
+      const who = assignee ? normalizeId(assignee) : null;
+      const wantCase = case_id ? normalizeId(case_id) : null;
+      const time = (d: string | null) => (d ? Date.parse(d) || 0 : 0);
+
+      const scoped = tickets.filter((t) =>
+        (!wantStatus || wantStatus.has(t.status)) &&
+        (!who || normalizeId(t.assignee ?? "") === who) &&
+        (!wantCase || normalizeId(t.caseId) === wantCase));
+      scoped.sort((a, b) =>
+        Number(isActiveTicket(b)) - Number(isActiveTicket(a)) ||
+        priorityRank(a.priority ?? "") - priorityRank(b.priority ?? "") ||
+        time(a.createdAt) - time(b.createdAt));
+
+      const byStatus: Record<string, number> = {};
+      const activeByAssignee: Record<string, number> = {};
+      for (const t of scoped) {
+        byStatus[t.status] = (byStatus[t.status] ?? 0) + 1;
+        if (isActiveTicket(t)) activeByAssignee[t.assignee ?? "unknown"] = (activeByAssignee[t.assignee ?? "unknown"] ?? 0) + 1;
+      }
+      const page = scoped.slice(offset, offset + limit).map((t) => {
+        const rec = latest.get(resultKey(t.caseId, t.platform));
+        const tc = caseById.get(`${t.app}|${t.caseId}`);
+        return {
+          id: t._id, app: t.app, caseId: t.caseId, platform: t.platform,
+          status: t.status, active: isActiveTicket(t), assignee: t.assignee, priority: t.priority, autoAssigned: t.autoCreated,
+          scenario: tc?.scenario ?? null, module: tc?.module ?? null,
+          notes: t.notes?.trim() || null,
+          currentResult: statusOf(rec), resultRecordedAt: rec?.updatedAt ?? null,
+          check: ticketCheck(t, rec),
+          openedAt: t.createdAt, updatedAt: t.updatedAt,
+        };
+      });
+      return ok({
+        app: appId ?? null,
+        filters: { platform: platform ?? null, statuses: statuses ?? null, assignee: assignee ?? null, caseId: case_id ?? null },
+        totalMatching: scoped.length,
+        returned: page.length,
+        summary: { byStatus, activeByAssignee },
+        tickets: page,
+        nextCursor: offset + limit < scoped.length ? encodeCursor(offset + limit) : null,
+        notes: [
+          TICKET_NOTE,
+          "check: still_failing_after_fix / failing_again_after_verify = a tester recorded Fail after the ticket's last update; retest_passed = Pass after it was marked fixed; " +
+            "awaiting_retest = marked fixed, not re-run yet; case_passes_now = the ticket is still active but the case now passes.",
+          "Auto-assigned tickets are picked by keyword matching, so the assignee is a starting point, not a decision.",
+        ],
+      });
+    }),
+  );
+
   // ------------------------------------------------------------------ get_app_notes
   server.registerTool(
     "get_app_notes",
@@ -336,5 +448,5 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
   );
 }
 
-export const TOOL_NAMES = ["list_apps", "get_failed_tests", "get_test_details", "get_test_evidence", "get_test_history", "get_app_notes"] as const;
+export const TOOL_NAMES = ["list_apps", "get_failed_tests", "get_test_details", "get_test_evidence", "get_test_history", "get_tickets", "get_app_notes"] as const;
 export { RECORDED_STATUSES };

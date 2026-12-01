@@ -1,4 +1,4 @@
-import type { HistoryEntry, ResultRecord, TestCase } from "../api/schemas.js";
+import type { HistoryEntry, ResultRecord, TestCase, Ticket } from "../api/schemas.js";
 
 export const PLATFORMS = ["ios", "android"] as const;
 export type Platform = (typeof PLATFORMS)[number];
@@ -35,6 +35,55 @@ export function lockedMap(rows: { caseId: string; platform: string; accepted: bo
   const out = new Map<string, string | null>();
   for (const a of rows) if (a.accepted) out.set(resultKey(a.caseId, a.platform), a.acceptedAt);
   return out;
+}
+
+export const TICKET_STATUSES = ["open", "in_progress", "fixed", "verified", "wont_fix"] as const;
+export type TicketStatus = (typeof TICKET_STATUSES)[number];
+/** Someone is (or should be) working on it. */
+export const ACTIVE_TICKET_STATUSES: readonly string[] = ["open", "in_progress"];
+export const isActiveTicket = (t: { status: string }) => ACTIVE_TICKET_STATUSES.includes(t.status);
+
+/**
+ * The ticket that matters per case+platform: the active one if there is one,
+ * otherwise the most recently updated closed one.
+ */
+export function currentTickets(tickets: Ticket[]): Map<string, Ticket> {
+  const out = new Map<string, Ticket>();
+  for (const t of tickets) {
+    const k = resultKey(t.caseId, t.platform);
+    const cur = out.get(k);
+    const better = !cur
+      || (isActiveTicket(t) && !isActiveTicket(cur))
+      || (isActiveTicket(t) === isActiveTicket(cur) && time(t.updatedAt) > time(cur.updatedAt));
+    if (better) out.set(k, t);
+  }
+  return out;
+}
+
+/** Compact ticket info to attach to a case. */
+export function ticketSummary(t: Ticket | undefined) {
+  if (!t) return null;
+  return {
+    id: t._id, status: t.status, active: isActiveTicket(t), assignee: t.assignee, priority: t.priority,
+    autoAssigned: t.autoCreated, openedAt: t.createdAt, updatedAt: t.updatedAt,
+  };
+}
+
+/**
+ * How a ticket compares with the case's latest UAT result, e.g. marked fixed but a
+ * tester has since recorded Fail again. Null when there is nothing worth flagging.
+ */
+export function ticketCheck(t: Ticket, latest: ResultRecord | undefined): string | null {
+  const status = statusOf(latest);
+  const after = Boolean(latest?.updatedAt && t.updatedAt && time(latest.updatedAt) > time(t.updatedAt));
+  if (t.status === "fixed") {
+    if (after && status === "Pass") return "retest_passed";
+    if (after && (status === "Fail" || status === "Blocked")) return "still_failing_after_fix";
+    return "awaiting_retest";
+  }
+  if (isActiveTicket(t) && status === "Pass") return "case_passes_now";
+  if (t.status === "verified" && (status === "Fail" || status === "Blocked") && after) return "failing_again_after_verify";
+  return null;
 }
 
 const PRIORITY_RANK: Record<string, number> = { critical: 0, high: 1, "medium-high": 2, medium: 3, low: 4 };
