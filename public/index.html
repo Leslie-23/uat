@@ -242,7 +242,8 @@
   .pill.na, .pill.notrun{color:var(--na);background:var(--na-bg)}
   .pill.t-open{color:var(--blocked);background:var(--blocked-bg)}
   .pill.t-progress{color:var(--accent);background:var(--surface-2)}
-  .pill.t-fixed, .pill.t-verified{color:var(--pass);background:var(--pass-bg)}
+  .pill.t-verified{color:var(--pass);background:var(--pass-bg)}
+  .pill.t-fixed{color:var(--pass);background:transparent;box-shadow:inset 0 0 0 1px var(--pass)}
   .pill.t-wontfix{color:var(--na);background:var(--na-bg)}
   .ticket-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
   .ticket-row:last-child{border-bottom:none}
@@ -467,6 +468,75 @@
   .history-row .what{min-width:0}
   .history-row .comment{color:var(--fg-muted);font-size:12.5px;margin-top:2px;white-space:pre-line;overflow-wrap:anywhere}
   @media (max-width:560px){ .history-row{grid-template-columns:44px 1fr} .history-row .pillcell,.history-row .what{grid-column:2} }
+
+  /* tickets */
+  .tk-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+  @media (max-width:760px){ .tk-kpis{grid-template-columns:repeat(2,minmax(0,1fr))} }
+  .tk-kpi{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:12px 14px;transition:border-color .15s}
+  .tk-kpi:hover{border-color:var(--fg-muted)}
+  .tk-kpi[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+  .tk-kpi .val{font-size:22px;margin-top:2px}
+  .tk-kpi .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tk-kpi.tk-open .val{color:var(--blocked)} .tk-kpi.tk-fixed .val{color:var(--pass)}
+  .tk-people{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+  .tk-people.in-modal{margin:8px 0 0}
+  .tk-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 3px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--fg);font-family:var(--font-display);font-size:12px;font-weight:600;cursor:pointer;max-width:100%}
+  .tk-chip:hover{border-color:var(--fg-muted)}
+  .tk-chip[aria-pressed="true"]{border-color:var(--accent);background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--accent)}
+  .tk-chip.all{padding:7px 12px}
+  .tk-chip .n{font-family:var(--font-mono);font-size:11px;color:var(--fg-muted);font-variant-numeric:tabular-nums}
+  .tk-toolbar .tk-spacer{flex:1 1 auto}
+  @media (max-width:639px){ .tk-toolbar .tk-spacer{display:none} }
+  .tk-board{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;align-items:start}
+  .tk-board.single{grid-template-columns:minmax(0,1fr)}
+  .tk-board.single .tk-col-body{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}
+  .tk-col{background:var(--surface-2);border:1px solid var(--border);border-radius:14px;padding:10px;min-width:0}
+  .tk-col-head{display:flex;align-items:baseline;gap:8px;padding:2px 4px 10px}
+  .tk-col-head h3{font-size:13px;margin:0}
+  .tk-col-head .n{font-family:var(--font-mono);font-size:11px;font-weight:600;color:var(--fg-muted);background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:0 7px}
+  .tk-col-head .hint{font-size:11px;color:var(--fg-muted);margin-left:auto;text-align:right}
+  .tk-col-body{display:flex;flex-direction:column;gap:8px}
+  .tk-col-empty{font-size:12px;color:var(--fg-muted);text-align:center;padding:16px 6px;border:1px dashed var(--border);border-radius:10px}
+  .tk-showall{align-self:center}
+  .tk-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+  .tk-card.mine{box-shadow:inset 3px 0 0 var(--accent)}
+  .tk-main{display:flex;flex-direction:column;gap:5px;min-width:0}
+  .tk-top{display:flex;align-items:center;gap:6px;font-size:11.5px;min-width:0;white-space:nowrap}
+  .tk-top .muted{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .tk-top > *{flex:0 0 auto} .tk-top > .muted{flex:0 1 auto}
+  .tk-id{font-size:12.5px}
+  .tk-tag{font-size:10px;font-weight:600;color:var(--fg-muted);border:1px solid var(--border);border-radius:5px;padding:0 5px}
+  .tk-head{margin-bottom:12px}
+  .tk-prio{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--fg-muted);margin-left:auto}
+  .tk-prio.hi{color:var(--fail)}
+  .tk-title{font-size:13px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+  .tk-note{font-size:12px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+  .tk-signal{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .tk-hint{font-size:11.5px;font-weight:600}
+  .tk-hint.ok{color:var(--pass)} .tk-hint.bad{color:var(--fail)} .tk-hint.wait{color:var(--fg-muted);font-weight:500}
+  .tk-foot{display:flex;align-items:center;gap:8px;padding-top:8px;border-top:1px solid var(--border)}
+  .tk-who{display:flex;flex-direction:column;min-width:0;flex:1 1 auto;font-size:12px;line-height:1.3}
+  .tk-who strong, .tk-who span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tk-who span{font-size:11px}
+  .tk-actions{display:flex;gap:4px;align-items:center;flex:0 0 auto}
+  .tk-more-wrap{position:relative}
+  .tk-more{padding:5px 8px;letter-spacing:.05em}
+  .tk-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:40;min-width:170px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow);padding:4px;display:flex;flex-direction:column}
+  .tk-menu[hidden]{display:none}
+  .tk-menu button{font-family:var(--font-display);font-size:12.5px;text-align:left;padding:8px 10px;border:none;background:none;border-radius:7px;color:var(--fg);cursor:pointer;white-space:nowrap}
+  .tk-menu button:hover, .tk-menu button:focus-visible{background:var(--surface-2);outline:none}
+  .tk-menu button.danger{color:var(--fail)}
+  .tk-list{display:flex;flex-direction:column;gap:8px}
+  .tk-card.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,auto);column-gap:16px;align-items:center}
+  .tk-card.row .tk-foot{border-top:none;padding-top:0}
+  @media (max-width:760px){ .tk-card.row{display:flex} .tk-card.row .tk-foot{border-top:1px solid var(--border);padding-top:8px} }
+  .tk-form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tk-form-row .select, .modal .select{width:100%}
+  .tk-banner{align-items:flex-start}
+  .tk-banner .ico{margin-top:3px}
+  .tk-banner button{margin-left:0}
+  .tk-banner-text{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}
+  .tk-banner .tk-note{color:var(--fg-muted)}
 </style>
 </head>
 <body>
@@ -608,6 +678,8 @@
     conn: "syncing",
     pollTimer: null, tick: 0,
     history: null, historyStatus: "idle", historyFilter: {app: "", platform: "", q: ""},
+    tk: {status: "", assignee: "", app: "", platform: "", q: "", sort: "updated", showClosed: false,
+         mode: store.get("uat_tk_mode") === "list" ? "list" : "board"},
     dirty: false                         // data changed while the user was typing
   };
 
@@ -1119,7 +1191,7 @@
   var TITLES = {
     dashboard: {title: "Dashboard", sub: "Where every project stands. Latest result per case across all testers."},
     history: {title: "History", sub: "Every result and note change, newest first."},
-    tickets: {title: "Tickets", sub: "Who's assigned to each fix, so two people don't work the same bug."},
+    tickets: {title: "Tickets", sub: "Who's fixing what. Every Fail or Blocked result opens a ticket, so two people never fix the same bug."},
     cases: {sub: "Walk through each case on the app, pick a result, add a note if anything's off."}
   };
   function renderTopbar(){
@@ -1343,8 +1415,10 @@
       if (!row.caseId) return;
       var bucket = fresh[rk(row.app, row.platform)];
       if (!bucket) return;
+      // The active ticket wins; otherwise the most recently updated one.
       var cur = bucket[row.caseId];
-      if (!cur || new Date(row.updatedAt) > new Date(cur.updatedAt)) bucket[row.caseId] = row;
+      if (!cur || (ticketIsOpen(row) && !ticketIsOpen(cur))
+          || (ticketIsOpen(row) === ticketIsOpen(cur) && new Date(row.updatedAt) > new Date(cur.updatedAt))) bucket[row.caseId] = row;
     });
     var changed = false;
     keys.forEach(function(k){
@@ -1463,15 +1537,15 @@
     var view = S.view, appId = S.app, platform = S.platform, p = null;
     if (view === "cases") p = fetchResults(appId, platform);
     // The dashboard refreshes every 10s; elsewhere the sidebar catches up every 30s.
-    if ((view === "dashboard" && S.tick % 2 === 0) || S.tick % 6 === 0) {
+    if (((view === "dashboard" || view === "tickets") && S.tick % 2 === 0) || S.tick % 6 === 0) {
       var o = loadOverview();
       p = p ? Promise.all([p, o]).then(function(r){ return r[0] || r[1]; }) : o;
     }
-    if (!p) { if (S.dirty && !isTyping() && !activeModal) render(); return; }
+    if (!p) { if (S.dirty && !isTyping() && !activeModal && !menuOpen()) render(); return; }
     p.then(function(changed){
       if (S.view !== view || S.app !== appId || S.platform !== platform) return;
       if (changed || S.dirty) {
-        if (isTyping() || activeModal) S.dirty = true; else render();
+        if (isTyping() || activeModal || menuOpen()) S.dirty = true; else render();
       }
     }).catch(function(){});
   }
@@ -2006,15 +2080,19 @@
 
     var ticket = ticketFor(S.app, S.platform, c.id);
     if (ticket) {
-      var tActions = [];
-      if (ticket.status === "open") tActions.push(el("button", {class: "btn ghost sm", type: "button", text: "Start", onclick: function(){ setTicketStatus(ticket, "in_progress"); }}));
-      if (ticket.status === "open" || ticket.status === "in_progress") tActions.push(el("button", {class: "btn ghost sm", type: "button", text: "Mark fixed", onclick: function(){ setTicketStatus(ticket, "fixed"); }}));
-      if (ticket.status === "fixed") tActions.push(el("button", {class: "btn ghost sm", type: "button", text: "Verify", onclick: function(){ setTicketStatus(ticket, "verified"); }}));
-      if (isAdmin()) tActions.push(el("button", {class: "btn ghost sm", type: "button", text: "Reassign", onclick: function(){ reassignTicketModal(ticket); }}));
-      right.appendChild(el("div", {class: "lock-banner" + (ticketIsOpen(ticket) ? "" : " idle")}, [
+      var tSig = ticketSignal(ticket), tNote = ticketNote(ticket);
+      right.appendChild(el("div", {class: "lock-banner tk-banner" + (ticketIsOpen(ticket) ? "" : " idle")}, [
         icon("ticket"),
-        el("span", {}, [el("strong", {text: ticket.assignee}), document.createTextNode(" — " + (TICKET_LABEL[ticket.status] || ticket.status) + (ticket.notes ? " · " + ticket.notes : ""))]),
-        tActions.length ? el("div", {style: "display:flex;gap:6px;margin-left:auto"}, tActions) : null
+        el("div", {class: "tk-banner-text"}, [
+          el("div", {}, [
+            el("span", {class: "pill " + (TICKET_CLS[ticket.status] || "t-open"), text: TICKET_LABEL[ticket.status] || ticket.status}), " ",
+            el("strong", {text: ticket.assignee + (isMine(ticket) ? " (you)" : "")}),
+            el("span", {text: " · " + ticketAge(ticket) + (ticket.autoCreated ? " · auto-assigned" : "")})
+          ]),
+          tNote ? el("div", {class: "tk-note", text: tNote}) : null,
+          tSig.hint && tSig.hint.cls !== "wait" ? el("div", {class: "tk-hint " + tSig.hint.cls, text: tSig.hint.text}) : null
+        ]),
+        ticketActionBar(ticket)
       ]));
     } else if (isAdmin() && (status === "Fail" || status === "Blocked")) {
       right.appendChild(el("div", {class: "lock-banner idle"}, [
@@ -2477,39 +2555,220 @@
   // ===================================================================
   // view: tickets
   // ===================================================================
-  function setTicketStatus(t, status){
-    api("/api/tickets/" + t._id, {method: "PATCH", body: {status: status}}).then(function(doc){
-      var k = rk(doc.app, doc.platform);
-      (S.tickets[k] || (S.tickets[k] = {}))[doc.caseId] = doc;
-      toast(doc.caseId + " marked " + (TICKET_LABEL[doc.status] || doc.status) + ".");
-      render();
-    }).catch(function(e){ toast(e.message || "Couldn't update the ticket.", {error: true}); });
+  // Board columns. Verified and Won't fix share one "Closed" column.
+  var TICKET_COLS = [
+    {id: "open", title: "Open", hint: "Assigned, not started"},
+    {id: "in_progress", title: "In progress", hint: "Being fixed"},
+    {id: "fixed", title: "Fixed", hint: "Waiting for a retest"},
+    {id: "closed", title: "Closed", hint: "Verified or won't fix"}
+  ];
+  var CLOSED_PREVIEW = 8;
+  var PRIO_RANK = {high: 0, normal: 1, low: 2};
+  function prioRank(t){ return t.priority in PRIO_RANK ? PRIO_RANK[t.priority] : 1; }
+  var tkBusy = {};                         // ticket id → true while a change is saving
+  var dlSeq = 0;
+
+  function ticketBucket(t){ return t.status === "verified" || t.status === "wont_fix" ? "closed" : (t.status === "in_progress" || t.status === "fixed" ? t.status : "open"); }
+  function isMine(t){ return !!(S.tester && t.assignee && t.assignee.trim().toLowerCase() === S.tester.trim().toLowerCase()); }
+
+  // Auto-created notes read "<scenario> — Tester note: <note> — Auto-created on Fail."
+  // The scenario is already on the card, so show only the tester's words.
+  function ticketNote(t){
+    var n = String(t.notes || "").trim();
+    if (!t.autoCreated) return n;
+    n = n.replace(/\s*(—\s*)?Auto-created on (Fail|Blocked)\.\s*$/, "");
+    var sc = caseScenario(t.app, t.caseId);
+    if (sc && n.indexOf(sc) === 0) n = n.slice(sc.length).replace(/^\s*—\s*/, "");
+    return n.replace(/^Tester note:\s*/, "").trim();
   }
+
+  // What UAT currently says about the ticket's case, and whether that changes what to do next.
+  function ticketSignal(t){
+    var r = (S.results[rk(t.app, t.platform)] || {})[t.caseId];
+    var res = r && CLS[r.result] && r.result !== "Not run" ? r.result : "Not run";
+    var since = !!(r && r.updatedAt && new Date(r.updatedAt) > new Date(t.updatedAt));
+    var hint = null;
+    if (t.status === "fixed") {
+      if (res === "Pass" && since) hint = {cls: "ok", text: "Retest passed — ready to verify"};
+      else if ((res === "Fail" || res === "Blocked") && since) hint = {cls: "bad", text: "Still failing after the fix"};
+      else hint = {cls: "wait", text: "Needs a tester to re-run it"};
+    } else if (ticketIsOpen(t) && res === "Pass") {
+      hint = {cls: "ok", text: "The case passes now"};
+    } else if (t.status === "verified" && (res === "Fail" || res === "Blocked") && since) {
+      hint = {cls: "bad", text: "Failing again since it was verified"};
+    }
+    return {result: res, hint: hint};
+  }
+
+  function ticketAge(t){
+    return ticketIsOpen(t) ? "opened " + timeAgo(t.createdAt || t.updatedAt) : (TICKET_LABEL[t.status] || t.status).toLowerCase() + " " + timeAgo(t.updatedAt);
+  }
+
+  // Every action this viewer may take on a ticket; the first `primary` one is the next step.
+  function ticketActions(t){
+    var a = [], st = t.status;
+    function go(s){ return function(){ setTicketStatus(t, s); }; }
+    if (st === "open") a.push({label: "Start", run: go("in_progress"), primary: true}, {label: "Mark fixed", run: go("fixed")});
+    if (st === "in_progress") a.push({label: "Mark fixed", run: go("fixed"), primary: true}, {label: "Move back to open", run: go("open")});
+    if (st === "fixed") a.push({label: "Verify", run: go("verified"), primary: true}, {label: "Reopen", run: go("in_progress")});
+    if (isAdmin()) {
+      if (st === "open" || st === "in_progress") a.push({label: "Won't fix", run: go("wont_fix")});
+      if (st === "verified" || st === "wont_fix") a.push({label: "Reopen", run: go("open")});
+      a.push({label: "Reassign…", run: function(){ reassignTicketModal(t); }});
+      a.push({label: "Remove…", run: function(){ confirmDeleteTicket(t); }, danger: true});
+    }
+    return a;
+  }
+
+  function menuOpen(){ return !!document.querySelector(".tk-menu:not([hidden])"); }
+  function closeMenus(refocus){
+    var menus = document.querySelectorAll(".tk-menu:not([hidden])");
+    for (var i = 0; i < menus.length; i++) {
+      menus[i].hidden = true;
+      var trig = menus[i].parentNode.querySelector(".tk-more");
+      if (trig) { trig.setAttribute("aria-expanded", "false"); if (refocus) trig.focus(); }
+    }
+    if (!menus.length) return;
+    if (S.dirty && !isTyping() && !activeModal) render();
+  }
+  document.addEventListener("click", function(){ if (menuOpen()) closeMenus(); });
+  document.addEventListener("keydown", function(ev){
+    if (ev.key === "Escape" && menuOpen()) { ev.preventDefault(); ev.stopPropagation(); closeMenus(true); }
+  }, true);
+
+  function ticketActionBar(t){
+    var acts = ticketActions(t), busy = !!tkBusy[t._id];
+    var primary = acts.filter(function(x){ return x.primary; })[0];
+    var rest = acts.filter(function(x){ return !x.primary; });
+    var bar = el("div", {class: "tk-actions"});
+    if (primary) {
+      bar.appendChild(el("button", {class: "btn sm", type: "button", disabled: busy, "data-fk": "tk:" + t._id, onclick: function(ev){ ev.stopPropagation(); primary.run(); }},
+        busy ? [el("span", {class: "spinner"}), "Saving"] : [primary.label]));
+    }
+    if (rest.length) {
+      var menu = el("div", {class: "tk-menu", role: "menu", hidden: true}, rest.map(function(x){
+        return el("button", {type: "button", role: "menuitem", class: x.danger ? "danger" : null, disabled: busy,
+          onclick: function(ev){ ev.stopPropagation(); closeMenus(); x.run(); }}, [x.label]);
+      }));
+      var trig = el("button", {class: "btn ghost sm tk-more", type: "button", "aria-haspopup": "menu", "aria-expanded": "false",
+        "aria-label": "More actions for " + t.caseId, title: "More actions", disabled: busy,
+        onclick: function(ev){
+          ev.stopPropagation();
+          var wasHidden = menu.hidden;
+          closeMenus();
+          if (!wasHidden) return;
+          menu.hidden = false; trig.setAttribute("aria-expanded", "true");
+          var first = menu.querySelector("button"); if (first) first.focus();
+        }}, ["•••"]);
+      bar.appendChild(el("div", {class: "tk-more-wrap"}, [trig, menu]));
+    }
+    return bar;
+  }
+
+  function ticketCard(t, row){
+    var sig = ticketSignal(t), scenario = caseScenario(t.app, t.caseId), note = ticketNote(t), mine = isMine(t);
+    return el("article", {class: "tk-card" + (row ? " row" : "") + (mine ? " mine" : "")}, [
+      el("div", {class: "tk-main"}, [
+        el("div", {class: "tk-top"}, [
+          el("button", {class: "link-btn mono tk-id", type: "button", text: t.caseId, title: "Open " + t.caseId, onclick: function(){ goToCase(t.app, t.platform, t.caseId); }}),
+          el("span", {class: "muted", text: appLabel(t.app) + " · " + platLabel(t.platform)}),
+          row ? el("span", {class: "pill " + (TICKET_CLS[t.status] || "t-open"), text: TICKET_LABEL[t.status] || t.status}) : null,
+          t.autoCreated ? el("span", {class: "tk-tag", text: "Auto", title: "Assigned automatically when the case failed. Reassign if it's the wrong person."}) : null,
+          t.priority === "high" ? el("span", {class: "tk-prio hi", text: "High"}) : t.priority === "low" ? el("span", {class: "tk-prio", text: "Low"}) : null
+        ]),
+        scenario ? el("div", {class: "tk-title", text: scenario}) : null,
+        note ? el("div", {class: "tk-note", title: note}, [t.autoCreated ? el("span", {class: "muted", text: "Tester: "}) : null, note]) : null,
+        el("div", {class: "tk-signal"}, [
+          el("span", {class: "pill " + CLS[sig.result], title: "Latest UAT result for this case on " + platLabel(t.platform), text: "UAT: " + sig.result}),
+          sig.hint ? el("span", {class: "tk-hint " + sig.hint.cls, text: sig.hint.text}) : null
+        ])
+      ]),
+      el("div", {class: "tk-foot"}, [
+        el("span", {class: "avatar sm" + (mine ? "" : " alt"), text: initials(t.assignee), "aria-hidden": "true"}),
+        el("div", {class: "tk-who"}, [
+          el("strong", {text: t.assignee || "Unassigned", title: mine ? "Assigned to you" : null}),
+          el("span", {class: "muted", text: ticketAge(t), title: "Opened " + new Date(t.createdAt || t.updatedAt).toLocaleString() + " · updated " + new Date(t.updatedAt).toLocaleString()})
+        ]),
+        ticketActionBar(t)
+      ])
+    ]);
+  }
+
+  function storeTicket(doc){
+    var k = rk(doc.app, doc.platform);
+    (S.tickets[k] || (S.tickets[k] = {}))[doc.caseId] = doc;
+  }
+
+  function setTicketStatus(t, status, quiet){
+    if (tkBusy[t._id] || t.status === status) return;
+    var prev = t.status;
+    tkBusy[t._id] = true; render();
+    api("/api/tickets/" + t._id, {method: "PATCH", body: {status: status}}).then(function(doc){
+      delete tkBusy[t._id];
+      storeTicket(doc);
+      if (!quiet) toast(doc.caseId + " moved to " + (TICKET_LABEL[doc.status] || doc.status) + ".", {action: {label: "Undo", run: function(){ setTicketStatus(doc, prev, true); }}});
+      render();
+    }).catch(function(e){
+      delete tkBusy[t._id];
+      toast(e.message || "Couldn't update the ticket.", {error: true});
+      render();
+    });
+  }
+
+  // Names already used on tickets, with how many open tickets each has.
+  function knownAssignees(){
+    var m = {};
+    allTickets().forEach(function(t){
+      var n = (t.assignee || "").trim(); if (!n) return;
+      if (!(n in m)) m[n] = 0;
+      if (ticketIsOpen(t)) m[n]++;
+    });
+    return Object.keys(m).sort(function(a, b){ return m[a] - m[b] || a.localeCompare(b); }).map(function(n){ return {name: n, active: m[n]}; });
+  }
+  // Text input with suggestions, plus one-tap chips (datalists are awkward on phones).
+  function assigneeField(value, exclude){
+    var id = "tk-people-" + (++dlSeq);
+    var people = knownAssignees().filter(function(p){ return p.name !== exclude; });
+    var input = el("input", {class: "text-input", type: "text", list: id, value: value || "", placeholder: "Developer's name", autocomplete: "off", maxlength: "60"});
+    var nodes = [input, el("datalist", {id: id}, people.map(function(p){ return el("option", {value: p.name, label: plural(p.active, "open ticket")}); }))];
+    if (people.length) {
+      nodes.push(el("div", {class: "tk-people in-modal"}, people.map(function(p){
+        return el("button", {type: "button", class: "tk-chip", title: plural(p.active, "open ticket"), onclick: function(){ input.value = p.name; input.focus(); }}, [
+          el("span", {class: "avatar sm alt", text: initials(p.name), "aria-hidden": "true"}), p.name, el("span", {class: "n", text: String(p.active)})
+        ]);
+      })));
+    }
+    return {input: input, nodes: nodes};
+  }
+
   function reassignTicketModal(t){
     if (!isAdmin()) return;
-    var assignee = el("input", {class: "select", type: "text", value: t.assignee, required: true});
+    var f = assigneeField("", t.assignee);
     openModal({
       title: "Reassign " + t.caseId,
-      body: [el("p", {class: "field-label"}, [el("label", {text: "Assign to"})]), assignee],
-      submitLabel: "Save",
+      desc: "Currently with " + t.assignee + ". The number on each name is how many open tickets they have.",
+      body: [el("p", {class: "field-label"}, [el("label", {text: "Assign to"})])].concat(f.nodes),
+      submitLabel: "Reassign",
       onSubmit: function(close, setBusy){
-        var v = assignee.value.trim();
-        if (!v) { toast("Assignee is required.", {error: true}); return; }
+        var v = f.input.value.trim();
+        if (!v) { toast("Pick or type a name.", {error: true}); f.input.focus(); return; }
+        if (v === t.assignee) { close(); return; }
         setBusy(true);
         api("/api/admin/tickets/" + t._id, {method: "PATCH", body: {assignee: v}}).then(function(doc){
-          var k = rk(doc.app, doc.platform);
-          (S.tickets[k] || (S.tickets[k] = {}))[doc.caseId] = doc;
+          storeTicket(doc);
           toast("Reassigned " + doc.caseId + " to " + doc.assignee + ".");
           close(); render();
         }).catch(function(e){ setBusy(false); toast(e.message || "Couldn't reassign this ticket.", {error: true}); });
       }
     });
+    setTimeout(function(){ f.input.focus(); }, 0);
   }
+
   function confirmDeleteTicket(t){
     if (!isAdmin()) return;
     openModal({
       title: "Remove this ticket?",
-      desc: t.caseId + " — assigned to " + t.assignee + ". This can't be undone; the case itself is unaffected.",
+      desc: t.caseId + ", assigned to " + t.assignee + ". This can't be undone; the case and its results are unaffected. To close a ticket normally, use Verify or Won't fix instead.",
       danger: true, submitLabel: "Remove",
       body: [],
       onSubmit: function(close, setBusy){
@@ -2531,18 +2790,36 @@
     var fixedCase = !!(opts.app && opts.caseId && opts.platform);
     var appSel = el("select", {class: "select"}, APPS.map(function(a){ return el("option", {value: a.id, text: a.label}); }));
     appSel.value = opts.app || S.app;
-    var caseSel = el("select", {class: "select", required: true});
+    var platSel = el("select", {class: "select"}, PLATFORMS.map(function(p){ return el("option", {value: p.id, text: p.label}); }));
+    platSel.value = opts.platform || S.platform;
+    var caseSel = el("select", {class: "select"});
+    var caseHint = el("span", {class: "hint"});
+    // Failing cases first, so the usual pick is at the top; cases someone already has are disabled.
     function fillCases(){
+      var map = S.results[rk(appSel.value, platSel.value)] || {};
+      var rank = {"Fail": 0, "Blocked": 1};
+      var list = (S.cases[appSel.value] || []).map(function(c, i){
+        var st = statusOf(map, c.id), tk = ticketFor(appSel.value, platSel.value, c.id);
+        return {c: c, st: st, held: ticketIsOpen(tk) ? tk : null, r: st in rank ? rank[st] : 2, i: i};
+      }).sort(function(a, b){ return a.r - b.r || a.i - b.i; });
       caseSel.innerHTML = "";
-      (S.cases[appSel.value] || []).forEach(function(c){ caseSel.appendChild(el("option", {value: c.id, text: c.id + " — " + c.scenario})); });
+      var failing = 0, firstFree = null;
+      list.forEach(function(x){
+        if (x.r < 2) failing++;
+        if (!x.held && x.r < 2 && firstFree === null) firstFree = x.c.id;
+        caseSel.appendChild(el("option", {value: x.c.id, disabled: !!x.held,
+          text: x.c.id + " — " + x.c.scenario + " (" + x.st + (x.held ? ", with " + x.held.assignee : "") + ")"}));
+      });
+      if (firstFree) caseSel.value = firstFree;
+      else { var free = list.filter(function(x){ return !x.held; })[0]; caseSel.value = free ? free.c.id : ""; }
+      caseHint.textContent = failing ? plural(failing, "failing case") + " listed first" : "No failing cases on this platform";
     }
     fillCases();
     appSel.addEventListener("change", fillCases);
-    var platSel = el("select", {class: "select"}, PLATFORMS.map(function(p){ return el("option", {value: p.id, text: p.label}); }));
-    platSel.value = opts.platform || S.platform;
-    var assignee = el("input", {class: "select", type: "text", placeholder: "Developer's name", required: true});
+    platSel.addEventListener("change", fillCases);
+    var who = assigneeField("");
     var prioSel = el("select", {class: "select"}, [
-      el("option", {value: "low", text: "Low"}), el("option", {value: "normal", text: "Normal"}), el("option", {value: "high", text: "High"})
+      el("option", {value: "high", text: "High"}), el("option", {value: "normal", text: "Normal"}), el("option", {value: "low", text: "Low"})
     ]);
     prioSel.value = "normal";
     var notes = el("textarea", {class: "comment-box", placeholder: "Anything the developer should know (optional)"});
@@ -2550,13 +2827,17 @@
     var body = [];
     if (fixedCase) {
       body.push(el("p", {class: "field-label", text: "Case"}));
-      body.push(el("p", {text: opts.caseId + " — " + appLabel(opts.app) + " · " + platLabel(opts.platform)}));
+      body.push(el("p", {}, [el("strong", {text: opts.caseId}), " " + (caseScenario(opts.app, opts.caseId) || "") ]));
+      body.push(el("p", {class: "muted", text: appLabel(opts.app) + " · " + platLabel(opts.platform)}));
     } else {
-      body.push(el("p", {class: "field-label"}, [el("label", {text: "App"})]), appSel);
-      body.push(el("p", {class: "field-label"}, [el("label", {text: "Platform"})]), platSel);
-      body.push(el("p", {class: "field-label"}, [el("label", {text: "Case"})]), caseSel);
+      body.push(el("div", {class: "tk-form-row"}, [
+        el("div", {}, [el("p", {class: "field-label"}, [el("label", {text: "Project"})]), appSel]),
+        el("div", {}, [el("p", {class: "field-label"}, [el("label", {text: "Platform"})]), platSel])
+      ]));
+      body.push(el("p", {class: "field-label"}, [el("label", {text: "Case"}), caseHint]), caseSel);
     }
-    body.push(el("p", {class: "field-label"}, [el("label", {text: "Assign to"})]), assignee);
+    body.push(el("p", {class: "field-label"}, [el("label", {text: "Assign to"})]));
+    body = body.concat(who.nodes);
     body.push(el("p", {class: "field-label"}, [el("label", {text: "Priority"})]), prioSel);
     body.push(el("p", {class: "field-label"}, [el("label", {text: "Notes"})]), notes);
 
@@ -2569,16 +2850,15 @@
           app: fixedCase ? opts.app : appSel.value,
           platform: fixedCase ? opts.platform : platSel.value,
           caseId: fixedCase ? opts.caseId : caseSel.value,
-          assignee: assignee.value.trim(),
+          assignee: who.input.value.trim(),
           priority: prioSel.value,
           notes: notes.value.trim()
         };
         if (!payload.caseId) { toast("Pick a case.", {error: true}); return; }
-        if (!payload.assignee) { toast("Assignee is required.", {error: true}); return; }
+        if (!payload.assignee) { toast("Pick or type who's fixing it.", {error: true}); who.input.focus(); return; }
         setBusy(true);
         api("/api/admin/tickets", {method: "POST", body: payload}).then(function(doc){
-          var k = rk(doc.app, doc.platform);
-          (S.tickets[k] || (S.tickets[k] = {}))[doc.caseId] = doc;
+          storeTicket(doc);
           toast("Assigned " + doc.caseId + " to " + doc.assignee + ".");
           close(); render();
         }).catch(function(e){
@@ -2589,62 +2869,152 @@
     });
   }
 
-  function ticketRow(t){
-    var scenario = caseScenario(t.app, t.caseId);
-    function tbtn(label, fn, cls){ return el("button", {class: "btn ghost sm" + (cls ? " " + cls : ""), type: "button", text: label, onclick: fn}); }
-    var actions = [];
-    if (t.status === "open") actions.push(tbtn("Start", function(){ setTicketStatus(t, "in_progress"); }));
-    if (t.status === "open" || t.status === "in_progress") actions.push(tbtn("Mark fixed", function(){ setTicketStatus(t, "fixed"); }));
-    if (t.status === "fixed") {
-      actions.push(tbtn("Verify", function(){ setTicketStatus(t, "verified"); }));
-      actions.push(tbtn("Reopen", function(){ setTicketStatus(t, "in_progress"); }));
-    }
-    if (isAdmin()) {
-      if (t.status === "open" || t.status === "in_progress") actions.push(tbtn("Won't fix", function(){ setTicketStatus(t, "wont_fix"); }));
-      if (t.status === "verified" || t.status === "wont_fix") actions.push(tbtn("Reopen", function(){ setTicketStatus(t, "open"); }));
-      actions.push(tbtn("Reassign", function(){ reassignTicketModal(t); }));
-      actions.push(tbtn("Remove", function(){ confirmDeleteTicket(t); }, "danger"));
-    }
-    return el("div", {class: "ticket-row"}, [
-      el("span", {class: "pillcell"}, [el("span", {class: "pill " + TICKET_CLS[t.status], text: TICKET_LABEL[t.status] || t.status})]),
-      el("div", {class: "what"}, [
-        el("div", {}, [
-          el("button", {class: "link-btn mono", type: "button", text: t.caseId, onclick: function(){ goToCase(t.app, t.platform, t.caseId); }}),
-          el("span", {class: "muted", text: " · " + appLabel(t.app) + " · " + platLabel(t.platform)}),
-          t.priority === "high" ? el("span", {class: "prio hi", text: " HIGH"}) : null
-        ]),
-        scenario ? el("div", {class: "muted", text: scenario}) : null,
-        el("div", {}, [el("span", {class: "assignee", text: t.assignee}), el("span", {class: "muted", text: " · " + timeAgo(t.updatedAt)})]),
-        t.notes ? el("div", {class: "comment", text: t.notes}) : null
-      ]),
-      el("div", {class: "actions"}, actions)
-    ]);
+  // Tickets matching every filter except status (the status tiles show counts across statuses).
+  function ticketsInScope(skipAssignee){
+    var f = S.tk, needle = f.q.trim().toLowerCase();
+    return allTickets().filter(function(t){
+      if (f.app && t.app !== f.app) return false;
+      if (f.platform && t.platform !== f.platform) return false;
+      if (!skipAssignee && f.assignee && t.assignee !== f.assignee) return false;
+      if (!needle) return true;
+      return [t.caseId, t.assignee, caseScenario(t.app, t.caseId), t.notes, appLabel(t.app)].join(" ").toLowerCase().indexOf(needle) !== -1;
+    });
+  }
+  function sortTickets(list){
+    var by = S.tk.sort;
+    var ts = function(d){ return new Date(d || 0).getTime(); };
+    return list.slice().sort(function(a, b){
+      if (by === "priority") return prioRank(a) - prioRank(b) || ts(a.createdAt) - ts(b.createdAt);
+      if (by === "oldest") return ts(a.createdAt || a.updatedAt) - ts(b.createdAt || b.updatedAt);
+      return ts(b.updatedAt) - ts(a.updatedAt);
+    });
   }
 
   function renderTickets(main){
-    var all = allTickets();
-    main.appendChild(el("div", {class: "page-head"}, [
-      el("div", {}, [el("p", {text: "Assign a Fail to one developer before they start fixing it — nobody else should pick up the same case while it's listed here."})]),
-      el("div", {class: "page-actions"}, [
-        isAdmin() ? el("button", {class: "btn primary", type: "button", text: "+ New ticket", onclick: function(){ openTicketModal({}); }}) : null
-      ])
+    var f = S.tk, all = allTickets();
+    function set(k, v){ f[k] = v; if (k === "mode") store.set("uat_tk_mode", v); render(); }
+
+    if (isAdmin()) main.appendChild(el("div", {class: "page-head tk-head"}, [
+      el("span"),
+      el("div", {class: "page-actions"}, [el("button", {class: "btn primary", type: "button", text: "+ New ticket", onclick: function(){ openTicketModal({}); }})])
     ]));
+
     if (!all.length) {
       if (S.overviewStatus !== "ready") { main.appendChild(skeleton(4)); return; }
-      main.appendChild(stateBox("No tickets yet", isAdmin() ? "Open a failing case and assign it to a developer." : "An admin hasn't assigned any fixes yet."));
+      main.appendChild(stateBox("No tickets yet", "A ticket opens automatically when a tester records a Fail or Blocked result" + (isAdmin() ? ", or you can assign one yourself." : ".")));
       return;
     }
-    var open = all.filter(ticketIsOpen);
-    var resolved = all.filter(function(t){ return !ticketIsOpen(t); });
-    function group(title, list){
-      if (!list.length) return;
-      main.appendChild(el("div", {class: "history-day", text: title}));
-      var box = el("div", {class: "history-list"});
-      list.forEach(function(t){ box.appendChild(ticketRow(t)); });
-      main.appendChild(box);
+
+    // --- status tiles (also the status filter)
+    var scope = ticketsInScope(false);
+    var counts = {open: 0, in_progress: 0, fixed: 0, closed: 0}, high = 0, retestPassed = 0, verified = 0, people = {};
+    scope.forEach(function(t){
+      var b = ticketBucket(t); counts[b]++;
+      if (b === "open" && t.priority === "high") high++;
+      if (b === "in_progress") people[t.assignee] = 1;
+      if (b === "fixed" && ticketSignal(t).hint && ticketSignal(t).hint.cls === "ok") retestPassed++;
+      if (t.status === "verified") verified++;
+    });
+    var subs = {
+      open: high ? high + " high priority" : "Nobody's started these",
+      in_progress: counts.in_progress ? (function(n){ return "with " + n + (n === 1 ? " person" : " people"); })(Object.keys(people).length) : "Nothing in progress",
+      fixed: retestPassed ? retestPassed + " passed the retest" : "Waiting for testers",
+      closed: verified + " verified · " + (counts.closed - verified) + " won't fix"
+    };
+    main.appendChild(el("div", {class: "tk-kpis"}, TICKET_COLS.map(function(col){
+      var on = f.status === col.id;
+      return el("button", {class: "kpi tk-kpi tk-" + col.id, type: "button", "aria-pressed": on ? "true" : "false", "data-fk": "tk-kpi:" + col.id,
+        title: on ? "Show every status" : "Show only " + col.title.toLowerCase(), onclick: function(){ set("status", on ? "" : col.id); }}, [
+        el("div", {class: "lbl", text: col.title}),
+        el("div", {class: "val", text: String(counts[col.id])}),
+        el("div", {class: "sub", text: subs[col.id]})
+      ]);
+    })));
+
+    // --- who's on what (also the assignee filter)
+    var load = {};
+    ticketsInScope(true).forEach(function(t){
+      var n = t.assignee || "Unassigned";
+      load[n] = load[n] || {open: 0, total: 0};
+      load[n].total++;
+      if (ticketIsOpen(t)) load[n].open++;
+    });
+    var names = Object.keys(load).sort(function(a, b){ return load[b].open - load[a].open || a.localeCompare(b); });
+    if (names.length > 1 || f.assignee) {
+      main.appendChild(el("div", {class: "tk-people", role: "group", "aria-label": "Filter by developer"}, [
+        el("button", {class: "tk-chip all", type: "button", "aria-pressed": f.assignee ? "false" : "true", "data-fk": "tk-who:", onclick: function(){ set("assignee", ""); }}, ["Everyone"])
+      ].concat(names.map(function(n){
+        var on = f.assignee === n, me = S.tester && n.toLowerCase() === S.tester.trim().toLowerCase();
+        return el("button", {class: "tk-chip", type: "button", "aria-pressed": on ? "true" : "false", "data-fk": "tk-who:" + n,
+          title: plural(load[n].open, "open ticket") + " · " + load[n].total + " in total", onclick: function(){ set("assignee", on ? "" : n); }}, [
+          el("span", {class: "avatar sm" + (me ? "" : " alt"), text: initials(n), "aria-hidden": "true"}),
+          n + (me ? " (you)" : ""),
+          el("span", {class: "n", text: String(load[n].open)})
+        ]);
+      }))));
     }
-    group("Needs attention (" + open.length + ")", open);
-    group("Resolved", resolved);
+
+    // --- toolbar
+    var q = el("input", {type: "search", placeholder: "Search tickets", "aria-label": "Search tickets", value: f.q, "data-fk": "tk-q"});
+    var qt; q.addEventListener("input", function(){ clearTimeout(qt); qt = setTimeout(function(){ f.q = q.value; render(); }, 150); });
+    var appSel = el("select", {class: "select", "aria-label": "Project", "data-fk": "tk-app", onchange: function(){ set("app", appSel.value); }},
+      [el("option", {value: "", text: "All projects"})].concat(APPS.map(function(a){ return el("option", {value: a.id, text: a.label}); })));
+    appSel.value = f.app;
+    var platSeg = el("div", {class: "seg", role: "group", "aria-label": "Platform"}, [{id: "", label: "All"}].concat(PLATFORMS).map(function(p){
+      return el("button", {type: "button", "aria-pressed": f.platform === p.id ? "true" : "false", "data-fk": "tk-plat:" + p.id, text: p.label, onclick: function(){ set("platform", p.id); }});
+    }));
+    var sortSel = el("select", {class: "select", "aria-label": "Sort", "data-fk": "tk-sort", onchange: function(){ set("sort", sortSel.value); }}, [
+      el("option", {value: "updated", text: "Recently updated"}), el("option", {value: "oldest", text: "Oldest first"}), el("option", {value: "priority", text: "Priority"})
+    ]);
+    sortSel.value = f.sort;
+    var modeSeg = el("div", {class: "seg", role: "group", "aria-label": "Layout"}, [["board", "Board"], ["list", "List"]].map(function(m){
+      return el("button", {type: "button", "aria-pressed": f.mode === m[0] ? "true" : "false", "data-fk": "tk-mode:" + m[0], text: m[1], onclick: function(){ set("mode", m[0]); }});
+    }));
+    var filtered = !!(f.q || f.app || f.platform || f.assignee || f.status);
+    main.appendChild(el("div", {class: "toolbar tk-toolbar"}, [
+      el("label", {class: "search"}, [q]), appSel, platSeg, sortSel,
+      filtered ? el("button", {class: "link-btn", type: "button", text: "Clear filters", onclick: function(){
+        f.q = ""; f.app = ""; f.platform = ""; f.assignee = ""; f.status = ""; render();
+      }}) : null,
+      el("span", {class: "tk-spacer"}), modeSeg
+    ]));
+
+    // --- tickets
+    var shown = sortTickets(scope.filter(function(t){ return !f.status || ticketBucket(t) === f.status; }));
+    if (!shown.length) {
+      main.appendChild(stateBox("No tickets match", "Try another filter, or clear them to see everything.", {label: "Clear filters", run: function(){
+        f.q = ""; f.app = ""; f.platform = ""; f.assignee = ""; f.status = ""; render();
+      }}));
+      return;
+    }
+    var cols = TICKET_COLS.filter(function(c){ return !f.status || c.id === f.status; });
+    function bucketList(col){
+      var list = shown.filter(function(t){ return ticketBucket(t) === col.id; });
+      var cut = col.id === "closed" && !f.status && !f.showClosed && list.length > CLOSED_PREVIEW;
+      return {list: cut ? list.slice(0, CLOSED_PREVIEW) : list, hidden: cut ? list.length - CLOSED_PREVIEW : 0, total: list.length};
+    }
+    function more(col, b){
+      return b.hidden ? el("button", {class: "btn ghost sm tk-showall", type: "button", text: "Show " + b.hidden + " more", onclick: function(){ f.showClosed = true; render(); }}) : null;
+    }
+
+    if (f.mode === "list") {
+      cols.forEach(function(col){
+        var b = bucketList(col);
+        if (!b.total) return;
+        main.appendChild(el("div", {class: "history-day", text: col.title + " · " + b.total}));
+        main.appendChild(el("div", {class: "tk-list"}, b.list.map(function(t){ return ticketCard(t, true); }).concat([more(col, b)])));
+      });
+      return;
+    }
+    main.appendChild(el("div", {class: "tk-board" + (cols.length === 1 ? " single" : "")}, cols.map(function(col){
+      var b = bucketList(col);
+      return el("section", {class: "tk-col tk-" + col.id, "aria-label": col.title}, [
+        el("div", {class: "tk-col-head"}, [el("h3", {text: col.title}), el("span", {class: "n", text: String(b.total)}), el("span", {class: "hint", text: col.hint})]),
+        el("div", {class: "tk-col-body"}, b.total
+          ? b.list.map(function(t){ return ticketCard(t, false); }).concat([more(col, b)])
+          : [el("div", {class: "tk-col-empty", text: "Nothing here"})])
+      ]);
+    })));
   }
 
   // ===================================================================
