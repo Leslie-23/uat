@@ -73,6 +73,94 @@ function clientInfo(req) {
   return { ip: req.ip, userAgent: req.headers['user-agent'] || '' };
 }
 
+// --- auto-assignment (ticket auto-creation on Fail/Blocked) -------------
+// A plain keyword scorer, not ML — deliberately simple and easy for the
+// team to re-tune by editing these lists, rather than an opaque classifier.
+const DEV_ROSTER = [
+  {
+    name: 'Leslie',
+    keywords: ['backend', 'server', 'api', 'endpoint', 'database', 'validation',
+      'payment', 'momo', 'charge', 'webhook', 'sync', 'query', 'token', 'auth',
+      'crash', 'logic', 'request', 'response', 'null', 'undefined', 'duplicate',
+      'idempot', 'race', 'exclusion', 'cooldown', 'matching'],
+  },
+  {
+    name: 'Elton',
+    keywords: ['web', 'frontend', 'front-end', 'design', 'style', 'css',
+      'responsive', 'animation', 'color', 'icon', 'layout'],
+  },
+  {
+    name: 'Joyce',
+    keywords: ['ui', 'ux', 'screen', 'display', 'banner', 'alert', 'button',
+      'keyboard', 'scroll', 'clip', 'navigation', 'tab', 'modal', 'sheet',
+      'form', 'input', 'warning', 'message'],
+  },
+  {
+    name: 'Selorm',
+    keywords: ['test', 'retest', 'verify', 'repro', 'investigate', 'unclear',
+      'needs', 'blocked', 'clarif', 'more detail', 'flaky', 'device',
+      'environment', 'fixture', 'account', 'config', 'second device'],
+  },
+];
+
+// "Next best available" — among whichever names are tied (or nobody scored
+// at all), pick whoever currently has the fewest open/in_progress tickets.
+async function leastLoaded(db, candidateNames) {
+  const col = db.collection('tickets');
+  const loads = await Promise.all(candidateNames.map(async (name) => ({
+    name,
+    count: await col.countDocuments({ assignee: name, status: { $in: ['open', 'in_progress'] } }),
+  })));
+  loads.sort((a, b) => a.count - b.count);
+  return loads[0].name;
+}
+
+// Picks a developer for a Fail/Blocked case using case text (module +
+// scenario + expected + tester's note), with a status-aware nudge (Blocked
+// cases lean QA/Selorm when nothing else clearly matches) and a
+// least-loaded fallback when nothing scores or everyone ties.
+async function pickAssignee(db, testCase, status, note) {
+  const text = [testCase && testCase.module, testCase && testCase.scenario,
+    testCase && testCase.expected, note].filter(Boolean).join(' ').toLowerCase();
+  const scores = DEV_ROSTER.map((dev) => ({
+    name: dev.name,
+    score: dev.keywords.reduce((n, kw) => n + (text.includes(kw) ? 1 : 0), 0),
+  }));
+  if (status === 'Blocked') {
+    const selorm = scores.find((s) => s.name === 'Selorm');
+    if (selorm) selorm.score += 0.5; // a soft nudge, not a hard override — real keyword matches can still outweigh it
+  }
+  const top = Math.max(...scores.map((s) => s.score));
+  const winners = top > 0 ? scores.filter((s) => s.score === top).map((s) => s.name) : DEV_ROSTER.map((d) => d.name);
+  return winners.length === 1 ? winners[0] : leastLoaded(db, winners);
+}
+
+// Auto-creates a ticket for a newly-recorded Fail/Blocked result, unless one
+// is already open for this exact app+caseId+platform (same anti-clash rule
+// as the admin-created path). Never downgrades/touches an existing ticket.
+async function autoCreateTicketIfNeeded(db, { appId, caseId, platform, status, comments }) {
+  if (status !== 'Fail' && status !== 'Blocked') return;
+  const existing = await db.collection('tickets').findOne({ app: appId, caseId, platform, status: { $in: ['open', 'in_progress'] } });
+  if (existing) return;
+  const testCase = await db.collection('testcases').findOne({ app: appId, id: caseId });
+  const priority = testCase && /critical/i.test(testCase.priority || '') ? 'high'
+    : testCase && /high/i.test(testCase.priority || '') ? 'high'
+    : testCase && /low/i.test(testCase.priority || '') ? 'low' : 'normal';
+  const assignee = await pickAssignee(db, testCase, status, comments);
+  const now = new Date();
+  const notesParts = [];
+  if (testCase && testCase.scenario) notesParts.push(testCase.scenario);
+  if (comments) notesParts.push('Tester note: ' + comments);
+  notesParts.push('Auto-created on ' + status + '.');
+  const doc = {
+    app: appId, caseId, platform, assignee,
+    title: '', priority, notes: notesParts.join(' — '),
+    status: 'open', createdAt: now, updatedAt: now, autoCreated: true,
+  };
+  const r = await db.collection('tickets').insertOne(doc);
+  await db.collection('ticket_history').insertOne({ ticketId: r.insertedId, status: 'open', assignee, changedAt: now, autoCreated: true });
+}
+
 // POST /api/auth  { password }
 app.post('/api/auth', async (req, res) => {
   try {
@@ -236,6 +324,9 @@ app.post('/api/results', async (req, res) => {
     await db.collection('results').updateOne({ _id: docId }, { $set: patch }, { upsert: true });
     // Append-only audit trail — every change, never overwritten.
     await db.collection('history').insertOne({ caseId, app: appId, platform, tester, result, comments, changedAt: now, ...clientInfo(req) });
+    if (result !== undefined) {
+      await autoCreateTicketIfNeeded(db, { appId, caseId, platform, status: result, comments });
+    }
     res.json({ ok: true, id: docId });
   } catch (e) {
     res.status(500).json({ error: e.message });
