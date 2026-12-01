@@ -76,27 +76,33 @@ function clientInfo(req) {
 // --- auto-assignment (ticket auto-creation on Fail/Blocked) -------------
 // A plain keyword scorer, not ML — deliberately simple and easy for the
 // team to re-tune by editing these lists, rather than an opaque classifier.
-const DEV_ROSTER = [
+// Grouped by role, not by person: Elton and Joyce share one frontend/UI-UX
+// pool (both do that work) and split it by least-loaded between just the
+// two of them, instead of competing name-vs-name — otherwise whichever of
+// the two happens to have the more commonly-matched keywords (in practice,
+// Joyce's) absorbs nearly everything.
+const ALL_DEVS = ['Leslie', 'Elton', 'Joyce', 'Selorm'];
+const ROLE_GROUPS = [
   {
-    name: 'Leslie',
+    name: 'backend',
+    members: ['Leslie'],
     keywords: ['backend', 'server', 'api', 'endpoint', 'database', 'validation',
       'payment', 'momo', 'charge', 'webhook', 'sync', 'query', 'token', 'auth',
       'crash', 'logic', 'request', 'response', 'null', 'undefined', 'duplicate',
       'idempot', 'race', 'exclusion', 'cooldown', 'matching'],
   },
   {
-    name: 'Elton',
+    name: 'frontend',
+    members: ['Elton', 'Joyce'],
     keywords: ['web', 'frontend', 'front-end', 'design', 'style', 'css',
-      'responsive', 'animation', 'color', 'icon', 'layout'],
+      'responsive', 'animation', 'color', 'icon', 'layout', 'ui', 'ux',
+      'screen', 'display', 'banner', 'alert', 'button', 'keyboard', 'scroll',
+      'clip', 'navigation', 'tab', 'modal', 'sheet', 'form', 'input',
+      'warning', 'message'],
   },
   {
-    name: 'Joyce',
-    keywords: ['ui', 'ux', 'screen', 'display', 'banner', 'alert', 'button',
-      'keyboard', 'scroll', 'clip', 'navigation', 'tab', 'modal', 'sheet',
-      'form', 'input', 'warning', 'message'],
-  },
-  {
-    name: 'Selorm',
+    name: 'qa',
+    members: ['Selorm'],
     keywords: ['test', 'retest', 'verify', 'repro', 'investigate', 'unclear',
       'needs', 'blocked', 'clarif', 'more detail', 'flaky', 'device',
       'environment', 'fixture', 'account', 'config', 'second device'],
@@ -117,22 +123,25 @@ async function leastLoaded(db, candidateNames) {
 
 // Picks a developer for a Fail/Blocked case using case text (module +
 // scenario + expected + tester's note), with a status-aware nudge (Blocked
-// cases lean QA/Selorm when nothing else clearly matches) and a
-// least-loaded fallback when nothing scores or everyone ties.
+// cases lean QA when nothing else clearly matches) and a least-loaded
+// fallback when nothing scores, everyone ties, or the winning role has more
+// than one member (frontend: Elton vs Joyce split evenly this way).
 async function pickAssignee(db, testCase, status, note) {
   const text = [testCase && testCase.module, testCase && testCase.scenario,
     testCase && testCase.expected, note].filter(Boolean).join(' ').toLowerCase();
-  const scores = DEV_ROSTER.map((dev) => ({
-    name: dev.name,
-    score: dev.keywords.reduce((n, kw) => n + (text.includes(kw) ? 1 : 0), 0),
+  const scores = ROLE_GROUPS.map((g) => ({
+    group: g,
+    score: g.keywords.reduce((n, kw) => n + (text.includes(kw) ? 1 : 0), 0),
   }));
   if (status === 'Blocked') {
-    const selorm = scores.find((s) => s.name === 'Selorm');
-    if (selorm) selorm.score += 0.5; // a soft nudge, not a hard override — real keyword matches can still outweigh it
+    const qa = scores.find((s) => s.group.name === 'qa');
+    if (qa) qa.score += 0.5; // a soft nudge, not a hard override — real keyword matches can still outweigh it
   }
   const top = Math.max(...scores.map((s) => s.score));
-  const winners = top > 0 ? scores.filter((s) => s.score === top).map((s) => s.name) : DEV_ROSTER.map((d) => d.name);
-  return winners.length === 1 ? winners[0] : leastLoaded(db, winners);
+  const candidates = top > 0
+    ? scores.filter((s) => s.score === top).flatMap((s) => s.group.members)
+    : ALL_DEVS;
+  return candidates.length === 1 ? candidates[0] : leastLoaded(db, candidates);
 }
 
 // Auto-creates a ticket for a newly-recorded Fail/Blocked result, unless one
